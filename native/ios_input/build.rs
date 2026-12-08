@@ -21,6 +21,8 @@ fn main() {
             .flag("-framework")
             .flag("UIKit")
             .flag("-framework")
+            .flag("UniformTypeIdentifiers")
+            .flag("-framework")
             .flag("CoreGraphics");
     }
 
@@ -30,7 +32,12 @@ fn main() {
     if is_ios {
         // Rust's iOS link line uses -nodefaultlibs, so the frameworks and the
         // C++/Objective-C runtime must be named explicitly here.
-        for framework in ["Foundation", "UIKit", "CoreGraphics"] {
+        for framework in [
+            "Foundation",
+            "UIKit",
+            "UniformTypeIdentifiers",
+            "CoreGraphics",
+        ] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }
         println!("cargo:rustc-link-lib=objc");

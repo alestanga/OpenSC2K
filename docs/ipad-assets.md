@@ -122,9 +122,22 @@ Check that `Documents/packs/graphics/pack.json` exists and that the `packs`
 folder is not nested one level too deep (for example
 `Documents/packs/packs/graphics`).
 
-## Syncing cities between Mac and iPad (manual)
+## Syncing cities between Mac and iPad
 
-Cities are ordinary `.sc2` and `.sc2x` files. Copy them in either direction:
+The main menu has a **Sync Cities** button. On the iPad it uses the folder you
+choose with **Choose iCloud Sync Folder** (the system document picker); on the
+Mac it uses `~/Library/Mobile Documents/com~apple~CloudDocs/OpenSC2K/cities`.
+Choose the same iCloud Drive folder on both devices.
+
+The sync keeps a JSON index in the shared folder with the hash of each city at
+the last successful sync. A city changed on only one device is copied to the
+other. If both changed, the local copy wins and the other is kept in the shared
+folder with a `.conflict-<timestamp>` suffix. This needs no paid Apple
+Developer account: the document picker grants access to a user-selected iCloud
+Drive folder.
+
+Manual copying also works. Cities are ordinary `.sc2` and `.sc2x` files. Copy
+them in either direction:
 
 - **Mac:** `~/Library/Application Support/Godot/app_userdata/OpenSC2K/cities`
   (or `data/cities` for a portable install).

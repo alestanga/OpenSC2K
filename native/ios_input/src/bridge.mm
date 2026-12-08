@@ -3,7 +3,9 @@
 // recognizers on the app's root view and expose their state as plain C.
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <stdlib.h>
+#include <string.h>
 
 @class OpenSC2KPointerTarget;
 
@@ -41,6 +43,87 @@ static OpenSC2KPointerTarget *osc2k_target;
 }
 
 @end
+
+static NSURL *osc2k_sync_url;
+
+@interface OpenSC2KSyncPickerDelegate : NSObject <UIDocumentPickerDelegate>
+@end
+
+@implementation OpenSC2KSyncPickerDelegate
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller
+didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *url = urls.firstObject;
+    if (url == nil) {
+        return;
+    }
+
+    // iOS does not support security-scoped bookmarks; a normal bookmark to a
+    // folder chosen with UIDocumentPicker is enough to keep its path.
+    NSError *error = nil;
+    NSData *bookmark = [url bookmarkDataWithOptions:0
+                            includingResourceValuesForKeys:nil
+                                             relativeToURL:nil
+                                                     error:&error];
+    if (bookmark != nil) {
+        [NSUserDefaults.standardUserDefaults setObject:bookmark forKey:@"OSC2KSyncFolder"];
+        osc2k_sync_url = url;
+        NSLog(@"OSC2K sync folder: %@", url.path);
+    } else {
+        NSLog(@"OSC2K sync bookmark failed: %@", error);
+    }
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+}
+
+@end
+
+extern "C" void osc2k_bridge_pick_sync_folder(void) {
+    static OpenSC2KSyncPickerDelegate *delegate;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        delegate = [OpenSC2KSyncPickerDelegate new];
+    });
+
+    if (@available(iOS 14.0, *)) {
+        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+            initForOpeningContentTypes:@[UTTypeFolder]];
+        picker.delegate = delegate;
+        picker.allowsMultipleSelection = NO;
+        UIViewController *root = UIApplication.sharedApplication.keyWindow.rootViewController;
+        [root presentViewController:picker animated:YES completion:nil];
+    }
+}
+
+extern "C" const char *osc2k_bridge_sync_folder(char *buffer, size_t size) {
+    if (buffer == NULL || size == 0) {
+        return "";
+    }
+
+    buffer[0] = 0;
+    NSData *bookmark = [NSUserDefaults.standardUserDefaults objectForKey:@"OSC2KSyncFolder"];
+    if (bookmark == nil) {
+        return buffer;
+    }
+
+    NSError *error = nil;
+    BOOL stale = NO;
+    NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark
+                                           options:0
+                                     relativeToURL:nil
+                               bookmarkDataIsStale:&stale
+                                             error:&error];
+    if (url == nil) {
+        return buffer;
+    }
+
+    osc2k_sync_url = url;
+    const char *path = url.path.UTF8String;
+    strncpy(buffer, path, size - 1);
+    buffer[size - 1] = 0;
+    return buffer;
+}
 
 extern "C" void osc2k_bridge_attach(void) {
     static dispatch_once_t once;

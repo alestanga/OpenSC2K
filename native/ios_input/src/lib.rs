@@ -8,6 +8,8 @@ unsafe extern "C" {
     fn osc2k_bridge_attach();
     fn osc2k_bridge_pointer(x: *mut f64, y: *mut f64);
     fn osc2k_bridge_take_scroll(x: *mut f64, y: *mut f64);
+    fn osc2k_bridge_pick_sync_folder();
+    fn osc2k_bridge_sync_folder(buffer: *mut i8, size: usize) -> *const i8;
     fn osc2k_bridge_quit();
 }
 
@@ -59,6 +61,30 @@ impl IosInput {
 
         #[cfg(not(target_os = "ios"))]
         Vector2::ZERO
+    }
+
+    /// Show the system folder picker for the iCloud sync folder.
+    #[func]
+    fn pick_sync_folder() {
+        #[cfg(target_os = "ios")]
+        unsafe {
+            osc2k_bridge_pick_sync_folder()
+        }
+    }
+
+    /// The chosen sync folder path, or empty when none was chosen yet.
+    #[func]
+    fn sync_folder_path() -> GString {
+        #[cfg(target_os = "ios")]
+        unsafe {
+            let mut buffer = [0i8; 1024];
+            osc2k_bridge_sync_folder(buffer.as_mut_ptr(), buffer.len());
+            let value = std::ffi::CStr::from_ptr(buffer.as_ptr()).to_string_lossy();
+            return GString::from(value.as_ref());
+        }
+
+        #[cfg(not(target_os = "ios"))]
+        GString::new()
     }
 
     /// End the process. iPadOS has no public API to ask the system to close an
