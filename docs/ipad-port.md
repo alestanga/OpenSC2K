@@ -50,6 +50,9 @@ binary (`native/app`, X11/Wayland) is not part of the iOS build.
 
 ## Bundling the original game assets
 
+See [docs/ipad-assets.md](ipad-assets.md) for the full user-facing steps to
+prepare packs on a Mac and copy them to the iPad.
+
 The iPad has no mounted game folder and the game's file dialogs use the
 desktop filesystem, so the prototype carries imported packs inside the app:
 
