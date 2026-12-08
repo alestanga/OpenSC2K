@@ -82,6 +82,27 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   "$GODOT" --headless --path game --export-debug "iPad" ../local/releases/OpenSC2K-iPad
 ```
 
+## Copying assets with Finder or the Files app
+
+The iPad preset enables `UIFileSharingEnabled` and
+`LSSupportsOpeningDocumentsInPlace`, so OpenSC2K appears under **Files → On My
+iPad (or your Mac over USB) → OpenSC2K** and in Finder's device **Files** tab.
+Copy these folders into the app's `Documents` directory:
+
+```text
+Documents/packs/graphics/pack.json   (+ sprite PNGs and palettes)
+Documents/packs/sound/pack.json       (+ WAV files)
+Documents/packs/music/pack.json       (+ MIDI files)
+Documents/packs/data/pack.json        (+ DATA, CITIES, SCENARIO, SCURKART)
+Documents/FluidR3Mono_GM.sf3          (music SoundFont)
+```
+
+`tools/bundle_packs_for_ipad.py` produces exactly that layout in
+`game/bundled_packs/`, and `tools/install_packs_on_ipad.sh` copies it over USB
+with `devicectl`. You can instead drag the same folders into the app's
+`Documents` folder in Finder or the Files app. The game reads packs at startup,
+so force-quit and relaunch OpenSC2K after changing them.
+
 ## MIDI music on iPad
 
 The iOS build now includes FluidSynth and an MIT-licensed GM SoundFont:

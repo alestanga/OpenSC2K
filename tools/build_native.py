@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # one Cargo workspace holds every crate, so they share dependencies and build in parallel
 WORKSPACE = ROOT / 'native'
 TARGET = WORKSPACE / 'target'
-MODULES = ('simulation', 'rendering', 'formats', 'audio', 'scripting')
+MODULES = ('simulation', 'rendering', 'formats', 'audio', 'scripting', 'ios_input')
 MACOS_TARGETS = ('aarch64-apple-darwin', 'x86_64-apple-darwin')
 # iOS extensions are loaded by Godot as dylibs. The Apple embedded exporter turns
 # them into signed frameworks when it creates the Xcode project.
@@ -106,10 +106,10 @@ def _apple_sdk_environment(triple, sdk):
         resource_dir = subprocess.check_output(['xcrun', '--sdk', sdk, 'clang', '-print-resource-dir'], text=True).strip()
         runtime = Path(resource_dir) / 'lib' / 'darwin'
         flags.extend(['-C', f'link-arg=-L{runtime}', '-C', 'link-arg=-lclang_rt.ios'])
-    else:
-        # Xcode 27's linker rejects a simulator dylib whose LINKEDIT string
-        # pool is only 4-byte aligned; Rust's debuginfo stripping causes it.
-        flags.extend(['-C', 'strip=none'])
+
+    # Xcode 27 rejects dylibs whose LINKEDIT string pool is only 4-byte
+    # aligned, which is what Rust's default debuginfo stripping produces.
+    flags.extend(['-C', 'strip=none'])
 
     environment[f'CARGO_TARGET_{prefix.upper()}_RUSTFLAGS'] = ' '.join(flags)
     return environment
@@ -164,8 +164,7 @@ def build_package(quiet=False):
 
 
 def build_ios(quiet=False, simulator=False):
-    """Build the five Godot extensions for iOS. FluidSynth is deliberately absent:
-    the audio extension reports it as unavailable and the rest of the game runs."""
+    """Build the Godot extensions and FluidSynth for iOS."""
     if sys.platform != 'darwin':
         raise OSError('iOS libraries must be built on macOS with Xcode installed')
     triples = [IOS_TARGET]

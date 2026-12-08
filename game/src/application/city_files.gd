@@ -284,6 +284,11 @@ func _perform_city_exit(action: String, path := "") -> void:
 		"load_city":
 			_load_city_in_background(path)
 		"quit":
+			# get_tree().quit() is a no-op on iPadOS; end the process through
+			# the native bridge after the normal save flow has completed.
+			if OS.has_feature("ios"):
+				IosInput.quit()
+
 			app.get_tree().quit()
 
 
