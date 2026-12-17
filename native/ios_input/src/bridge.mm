@@ -58,13 +58,15 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         return;
     }
 
-    // iOS does not support security-scoped bookmarks; a normal bookmark to a
-    // folder chosen with UIDocumentPicker is enough to keep its path.
+    // iOS does not use security-scoped bookmark options. First take scoped
+    // access to the picked URL, then store an ordinary bookmark to its path.
+    BOOL scoped = [url startAccessingSecurityScopedResource];
     NSError *error = nil;
     NSData *bookmark = [url bookmarkDataWithOptions:0
                             includingResourceValuesForKeys:nil
                                              relativeToURL:nil
                                                      error:&error];
+    NSLog(@"OSC2K sync pick url=%@ scoped=%d bookmark=%@", url, scoped, bookmark ? @"ok" : @"failed");
     if (bookmark != nil) {
         [NSUserDefaults.standardUserDefaults setObject:bookmark forKey:@"OSC2KSyncFolder"];
         osc2k_sync_url = url;
@@ -80,6 +82,7 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 @end
 
 extern "C" void osc2k_bridge_pick_sync_folder(void) {
+    NSLog(@"OSC2K pick sync folder requested");
     static OpenSC2KSyncPickerDelegate *delegate;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -87,12 +90,33 @@ extern "C" void osc2k_bridge_pick_sync_folder(void) {
     });
 
     if (@available(iOS 14.0, *)) {
-        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc]
+        static UIDocumentPickerViewController *picker;
+        picker = [[UIDocumentPickerViewController alloc]
             initForOpeningContentTypes:@[UTTypeFolder]];
         picker.delegate = delegate;
         picker.allowsMultipleSelection = NO;
-        UIViewController *root = UIApplication.sharedApplication.keyWindow.rootViewController;
-        [root presentViewController:picker animated:YES completion:nil];
+
+        // keyWindow is unreliable for scene-based apps. Find a window from
+        // the connected scene, then present from its topmost controller.
+        UIViewController *presenter = nil;
+        UIWindow *window = nil;
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if (![scene isKindOfClass:UIWindowScene.class]) {
+                continue;
+            }
+            UIWindowScene *window_scene = (UIWindowScene *)scene;
+            window = window_scene.keyWindow ?: window_scene.windows.firstObject;
+            presenter = window.rootViewController;
+            if (presenter != nil) {
+                break;
+            }
+        }
+        while (presenter.presentedViewController != nil) {
+            presenter = presenter.presentedViewController;
+        }
+
+        NSLog(@"OSC2K pick sync folder window=%@ presenter=%@", window, presenter);
+        [presenter presentViewController:picker animated:YES completion:nil];
     }
 }
 
@@ -118,7 +142,9 @@ extern "C" const char *osc2k_bridge_sync_folder(char *buffer, size_t size) {
         return buffer;
     }
 
+    [url startAccessingSecurityScopedResource];
     osc2k_sync_url = url;
+    NSLog(@"OSC2K sync resolved url=%@ stale=%d error=%@", url, stale, error);
     const char *path = url.path.UTF8String;
     strncpy(buffer, path, size - 1);
     buffer[size - 1] = 0;

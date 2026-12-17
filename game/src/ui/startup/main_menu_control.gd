@@ -75,7 +75,7 @@ func _ready() -> void:
 	if OS.has_feature("ios"):
 		var pick_button := Button.new()
 		pick_button.text = "Choose iCloud Sync Folder"
-		pick_button.pressed.connect(IosInput.pick_sync_folder)
+		pick_button.pressed.connect(func() -> void: IosInput.pick_sync_folder())
 		content.add_child(pick_button)
 
 
